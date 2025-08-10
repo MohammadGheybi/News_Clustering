@@ -14,27 +14,8 @@ from src.visualization import (
 
 DATA_PATH = os.path.join(os.path.dirname(__file__), 'data', 'dataset.csv')
 
-
-def ensure_nltk_resources():
-    import nltk
-    resources = [
-        ('tokenizers/punkt', 'punkt'),
-        ('taggers/averaged_perceptron_tagger', 'averaged_perceptron_tagger'),
-        ('corpora/wordnet', 'wordnet'),
-        ('corpora/omw-1.4', 'omw-1.4'),
-        ('tokenizers/punkt_tab', 'punkt_tab'),
-        ('taggers/averaged_perceptron_tagger_eng', 'averaged_perceptron_tagger_eng'),
-    ]
-    for path, name in resources:
-        try:
-            nltk.data.find(path)
-        except LookupError:
-            nltk.download(name)
-
-
 def main():
-    ensure_nltk_resources()
-
+    
     data = pd.read_csv(DATA_PATH)
     assert 'document' in data.columns, "dataset.csv must contain a 'document' column"
 
@@ -70,19 +51,45 @@ def main():
     plot_pca_scatter(embeddings_array, hierarchical_labels, 'Hierarchical (PCA Reduced)', 'hierarchical_pca.png')
     print('Hierarchical silhouette:', round(silhouette_score(embeddings_array, hierarchical_labels), 3))
 
-    # Print sample texts
-    def print_samples(labels, name):
+    def save_cluster_samples(labels, name):
         df = pd.DataFrame({'Cluster': labels, 'Text': data['document']})
-        for cluster in sorted(set(labels)):
-            subset = df[df['Cluster'] == cluster]
-            if len(subset) == 0:
-                continue
-            print(f"\nSamples from {name} cluster {cluster}:")
-            print('\n'.join(f"  - {t}" for t in subset['Text'].sample(min(3, len(subset)), random_state=40)))
+        filename = f'assets/{name.lower()}_cluster_samples.txt'
+        
+        with open(filename, 'w', encoding='utf-8') as f:
+            f.write(f"=== {name} Clustering Results ===\n")
+            f.write(f"Total clusters: {len(set(labels))}\n")
+            f.write(f"Total documents: {len(labels)}\n\n")
+            
+            for cluster in sorted(set(labels)):
+                subset = df[df['Cluster'] == cluster]
+                if len(subset) == 0:
+                    continue
+                
+                f.write(f"\n{'='*50}\n")
+                f.write(f"CLUSTER {cluster} - {len(subset)} documents\n")
+                f.write(f"{'='*50}\n\n")
+                
+                # Save 3 random samples from each cluster
+                samples = subset['Text'].sample(min(3, len(subset)), random_state=40)
+                for i, text in enumerate(samples, 1):
+                    f.write(f"SAMPLE {i}:\n")
+                    f.write(f"{text}\n")
+                    f.write(f"\n{'-'*30}\n\n")
+                
+                print(f"{name} Cluster {cluster}: {len(subset)} documents")
+        
+        print(f"\n{name} cluster samples saved to: {filename}")
+        return filename
 
-    print_samples(kmeans_labels, 'KMeans')
-    print_samples(dbscan_labels, 'DBSCAN')
-    print_samples(hierarchical_labels, 'Hierarchical')
+    # Save samples for each clustering method
+    kmeans_file = save_cluster_samples(kmeans_labels, 'KMeans')
+    dbscan_file = save_cluster_samples(dbscan_labels, 'DBSCAN')
+    hierarchical_file = save_cluster_samples(hierarchical_labels, 'Hierarchical')
+    
+    print(f"\nAll cluster samples saved to assets/ folder:")
+    print(f"- {kmeans_file}")
+    print(f"- {dbscan_file}")
+    print(f"- {hierarchical_file}")
 
 
 if __name__ == '__main__':

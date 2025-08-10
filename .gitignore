@@ -8,4 +8,4 @@ Thumbs.db
 assets/*.png
 assets/*.pdf
 assets/*.svg
-data/dataset.csv
+assets/*.txt
